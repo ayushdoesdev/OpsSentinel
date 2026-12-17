@@ -102,13 +102,28 @@ async def retrieve(docs, owner, query, wide):
             vector=vector,
             top_k=8 if wide else 3,
             include_metadata=True,
-            filter={"kind": {"$in": sorted({doc.kind for doc in sources.values()})}},
+            filter={
+                "kind": {"$in": sorted({doc.kind for doc in sources.values()})},
+                "document": {"$in": sorted(sources)},
+            },
         )
-        hits = [
-            (m.metadata["document"], int(m.metadata["part"]))
-            for m in result.matches
-            if m.metadata["document"] in sources
-        ]
+        hits = []
+        for match in result.matches:
+            metadata = match.metadata or {}
+            key = metadata.get("document")
+            part = metadata.get("part")
+            if (
+                not isinstance(key, str)
+                or key not in sources
+                or not isinstance(part, (int, float))
+                or isinstance(part, bool)
+                or not 0 <= part < len(sources[key].chunks)
+                or part != int(part)
+            ):
+                continue
+            hit = (key, int(part))
+            if hit not in hits:
+                hits.append(hit)
     return [
         {
             "source": f"{sources[key].name} · §{i + 1}",

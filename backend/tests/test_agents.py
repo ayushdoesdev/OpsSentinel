@@ -58,7 +58,17 @@ async def test_vector_isolation(monkeypatch):
     monkeypatch.setattr(settings, "demo_mode", False)
     store = Mock()
     store.query.return_value.matches = [
-        SimpleNamespace(metadata={"document": id, "part": 0}) for id in ("me", "other")
+        SimpleNamespace(metadata=metadata)
+        for metadata in (
+            {"document": "me", "part": 0.0},
+            {"document": "other", "part": 0},
+            {"document": "me", "part": 9},
+            {"document": "me", "part": -1},
+            {"document": "me", "part": 0.5},
+            {"document": "me"},
+            None,
+            {"document": "me", "part": 0},
+        )
     ]
     encoder = AsyncMock()
     encoder.aembed_query.return_value = [0.4]
@@ -73,7 +83,10 @@ async def test_vector_isolation(monkeypatch):
     assert store.upsert.call_args.kwargs["namespace"] == "me"
     result = await knowledge.retrieve(docs, "me", "outage", False)
     assert [r["text"] for r in result] == ["me"]
-    assert store.query.call_args.kwargs["filter"] == {"kind": {"$in": ["Runbook"]}}
+    assert store.query.call_args.kwargs["filter"] == {
+        "kind": {"$in": ["Runbook"]},
+        "document": {"$in": ["me"]},
+    }
 
 
 async def test_tool_failure(monkeypatch):

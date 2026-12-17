@@ -221,7 +221,7 @@ export default function Investigation() {
 function Workspace({ id }: { id: string }) {
   const { tab } = useParams();
   const { steps, lost } = useStream(id);
-  const { data: run, error } = useData<Run>("runs/" + id);
+  const { data: run, error } = useData<Run>("runs/" + id, lost);
   if (!run) return <Wait error={error} />;
   return <Content run={run} steps={steps} tab={tab} lost={lost} />;
 }
