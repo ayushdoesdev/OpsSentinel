@@ -143,7 +143,20 @@ async def test_azure_clients_use_deployments(monkeypatch):
             }
         return httpx.Response(200, json=body, request=request)
 
-    monkeypatch.setattr(httpx.AsyncClient, "send", respond)
+    transport = httpx.MockTransport(lambda request: respond(None, request))
+    client = httpx.AsyncClient(transport=transport, trust_env=False)
+    from functools import partial
+
+    monkeypatch.setattr(
+        knowledge,
+        "AzureOpenAIEmbeddings",
+        partial(knowledge.AzureOpenAIEmbeddings, http_async_client=client),
+    )
+    monkeypatch.setattr(
+        reasoning,
+        "AzureChatOpenAI",
+        partial(reasoning.AzureChatOpenAI, http_async_client=client),
+    )
     assert await knowledge.embeddings().aembed_query("example") == [0.5, 0.25]
     assert not (await reasoning.ask(reasoning.Review, "verify", {}))["supported"]
 
