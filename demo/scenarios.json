@@ -1,0 +1,20 @@
+{
+ "pool":{
+ "title":"Database connection pool exhausted","service":"checkout-api","severity":"Critical","description":"Checkout requests are timing out. All 40 database connections are in use and the wait queue is growing.",
+ "logs":["WARN pool active=40 idle=0 max=40 waiting=63","ERROR PoolTimeout acquire exceeded 3000ms request_id=a19","ERROR PoolTimeout acquire exceeded 3000ms request_id=b27","ERROR POST /checkout 503 duration_ms=3012"],
+ "sha":"8df62bc","diff":"deploy/checkout.yaml · worker concurrency increased from 32 to 96. Pool capacity remains at 40.",
+ "cause":"All 40 database connections are occupied. Checkout requests fail while waiting for a free connection.",
+ "plan":{"action":"Cap worker concurrency at 32 on one replica. Check pool wait time and checkout success before rolling out.","impact":"Reduce contention and restore connection availability.","risk":"Pending checkouts may queue longer.","prevention":"Load-test concurrency changes against the database connection budget.","questions":"Are slow transactions holding connections across requests?","factors":"Worker concurrency increased without a matching pool capacity check."}},
+ "release":{
+ "title":"HTTP 500 spike after checkout deployment","service":"orders-api","severity":"High","description":"Guest orders fail in release 4.8.1 when an optional coupon is omitted.",
+ "logs":["INFO release=4.8.1 revision=c712b34","ERROR TypeError coupon is null at pricing.ts:87 release=4.8.1","ERROR POST /orders 500 guest=true request_id=ff01","ERROR POST /orders 500 guest=true request_id=ab32"],
+ "sha":"c712b34","diff":"pricing.ts:87 · release 4.8.1 changed coupon?.amount ?? 0 to coupon.amount",
+ "cause":"The deployed pricing code dereferences a null coupon on guest orders, producing HTTP 500 responses.",
+ "plan":{"action":"Canary the previous pricing build and replay a guest order without a coupon.","impact":"Restore guest checkout.","risk":"Rolling back may remove other pricing fixes.","prevention":"Add contract tests for missing and null coupons.","questions":"Which clients omit the coupon field?","factors":"The release removed a null guard."}},
+ "memory":{
+ "title":"Memory pressure and worker restarts","service":"media-worker","severity":"High","description":"Image processing latency climbed before workers restarted at the 1 GiB container limit.",
+ "logs":["WARN rss=720MiB cache_entries=3012 p95_ms=320","WARN rss=992MiB cache_entries=6210 p95_ms=2820","FATAL OOMKilled limit=1024MiB exit=137","WARN restart_count=3"],
+ "sha":"ab70d1e","diff":"worker/cache.py · added image preview cache without an eviction limit",
+ "cause":"Growing resident memory reaches the container limit. An unbounded preview cache is a possible contributor.",
+ "plan":{"action":"Disable preview caching on one worker and compare resident memory over a full job cycle.","impact":"Lower peak memory and reduce restarts.","risk":"More requests to object storage.","prevention":"Set a byte limit and eviction policy for cached images.","questions":"Does a heap profile attribute retained bytes to previews?","factors":"Cache entries double while worker latency rises."}}
+}
