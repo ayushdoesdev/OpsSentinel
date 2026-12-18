@@ -50,6 +50,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: cp .env.example .env && docker compose up --build --wait
-      - run: curl --retry 5 --retry-connrefused -fsS -X POST -H 'X-Ops: 1' http://localhost:8080/api/demo
+      - run: |
+          curl --retry 5 --retry-connrefused -fsS -X POST -H 'X-Ops: 1' http://localhost:8080/api/demo
       - if: failure()
         run: docker compose logs
