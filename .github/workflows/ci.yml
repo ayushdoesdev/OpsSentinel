@@ -57,5 +57,13 @@ jobs:
           api=http://127.0.0.1:8080/api
           curl --retry 5 --retry-connrefused -fsS -c "$jar" -X POST -H 'X-Ops: 1' "$api/demo" | jq -e '.demo == true'
           curl -fsS -b "$jar" "$api/runs" | jq -e 'length == 3 and all(.[]; .status == "complete")'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify the live workspace and PDF download with Chromium
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium --only-shell
+          python demo/capture.py
       - if: failure()
         run: docker compose logs

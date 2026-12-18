@@ -48,6 +48,10 @@ def review(page):
     capture(page, "postmortem")
     with page.expect_download() as downloaded:
         page.get_by_text("Download PDF").click()
+    assert downloaded.value.suggested_filename.endswith(".pdf")
+    response = page.request.get(downloaded.value.url)
+    assert response.ok and response.body().startswith(b"%PDF")
+    assert response.headers["content-type"] == "application/pdf"
     assert downloaded.value.path().read_bytes().startswith(b"%PDF")
     page.get_by_text("Save to knowledge base").click()
     page.get_by_text("Postmortem indexed in knowledge base").wait_for()
@@ -58,7 +62,7 @@ def review(page):
     page.get_by_text("Incident trends").wait_for()
     assert page.evaluate("document.body.scrollWidth") <= 390
     assert not errors, errors
-    print("Download, indexing and mobile layout passed")
+    print("PDF response, indexing and mobile layout passed")
 
 
 if __name__ == "__main__":
@@ -68,6 +72,10 @@ if __name__ == "__main__":
             args=os.getenv("CHROMIUM_ARGS", "").split(),
         )
         review(
-            browser.new_page(viewport={"width": 1440, "height": 900}, timezone_id="UTC")
+            browser.new_page(
+                accept_downloads=True,
+                viewport={"width": 1440, "height": 900},
+                timezone_id="UTC",
+            )
         )
         browser.close()
