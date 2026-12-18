@@ -6,6 +6,7 @@ from fastapi import (
     APIRouter,
     BackgroundTasks,
     Form,
+    Header,
     HTTPException,
     Response,
     UploadFile,
@@ -17,9 +18,9 @@ from sqlalchemy import select
 
 from .auth import DB, Account
 from .config import settings
-from .db import Event, Incident, Run, Session, now, owned, records
-from .knowledge import read_upload
-from .reports import pdf
+from .db import Document, Event, Incident, Run, Session, now, owned, records
+from .knowledge import extract, read_upload, save_document
+from .reports import pdf, reference_text
 from .runner import execute
 
 router = APIRouter()
@@ -70,7 +71,7 @@ async def create(
 async def incidents(user: Account, db: DB):
     return [
         jsonable_encoder(row, exclude={"logs", "owner"})
-        for row in await records(db, Incident, user.id)
+        for row in await records(db, Incident, user.id, Incident.logs)
     ]
 
 
@@ -101,13 +102,31 @@ async def start(id: str, user: Account, db: DB, tasks: BackgroundTasks):
 async def runs(user: Account, db: DB):
     return [
         jsonable_encoder(r, exclude={"result", "owner"})
-        for r in await records(db, Run, user.id)
+        for r in await records(db, Run, user.id, Run.result)
     ]
 
 
 @router.get("/runs/{id}")
 async def result(id: str, user: Account, db: DB):
     return await owned(db, Run, user.id, id)
+
+
+@router.post("/runs/{id}/reference")
+async def reference(id: str, user: Account, db: DB):
+    run = await owned(db, Run, user.id, id)
+    if not run.result:
+        raise HTTPException(409, "Report unavailable")
+    if await db.scalar(select(Document.id).filter_by(id=id, owner=user.id)):
+        return {"id": id}
+    text = reference_text(run.result)
+    doc = Document(
+        id=id,
+        owner=user.id,
+        name=f"{run.result['title']} · {id[:8]}",
+        kind="Postmortem",
+        chunks=extract(text.encode(), ".txt"),
+    )
+    return await save_document(db, doc)
 
 
 @router.get("/runs/{id}/pdf")
@@ -122,8 +141,7 @@ async def export(id: str, user: Account, db: DB):
     )
 
 
-async def stream(id, owner):
-    sent = 0
+async def stream(id, owner, sent=0):
     while True:
         async with Session() as db:
             run = await owned(db, Run, owner, id)
@@ -137,7 +155,7 @@ async def stream(id, owner):
             ).all()
         for row in rows:
             sent += 1
-            yield f"data: {json.dumps(jsonable_encoder(row))}\n\n"
+            yield f"id: {sent}\ndata: {json.dumps(jsonable_encoder(row))}\n\n"
         if run.status != "running":
             yield f"event: done\ndata: {run.status}\n\n"
             break
@@ -145,11 +163,13 @@ async def stream(id, owner):
 
 
 @router.get("/runs/{id}/events")
-async def events(id: str, user: Account, db: DB):
+async def events(
+    id: str, user: Account, db: DB, last_event_id: int = Header(0, ge=0, le=10000)
+):
     await owned(db, Run, user.id, id)
     await db.commit()
     return StreamingResponse(
-        stream(id, user.id),
+        stream(id, user.id, last_event_id),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )

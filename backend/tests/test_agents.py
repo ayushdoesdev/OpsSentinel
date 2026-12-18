@@ -196,5 +196,23 @@ async def test_github_time_window_and_comparison(monkeypatch):
         return httpx.Response(200, json=body, request=request)
 
     monkeypatch.setattr(httpx.AsyncClient, "send", respond)
+    monkeypatch.setattr(settings, "demo_mode", False)
+    monkeypatch.setattr(settings, "github_repos", "example/service")
+    with pytest.raises(ValueError):
+        await tools.changes("revoked/service", now())
     rows = await tools.changes("example/service", now())
     assert rows[-1]["text"] == "worker.py" and "cache" in rows[0]["text"]
+
+
+async def test_demo_search_filters_weak_matches():
+    docs = [
+        Document(owner="me", id=str(i), name=str(i), chunks=[text])
+        for i, text in enumerate(
+            ["database connection checkout exhausted", "checkout service"]
+        )
+    ]
+    for wide, expected in [(False, 1), (True, 2)]:
+        result = await knowledge.retrieve(
+            docs, "me", "database connection checkout exhausted", wide
+        )
+        assert len(result) == expected

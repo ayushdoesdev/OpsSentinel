@@ -1,3 +1,4 @@
+import secrets
 from datetime import timedelta
 from typing import Annotated
 
@@ -22,6 +23,10 @@ hasher = PasswordHasher()
 class Credentials(BaseModel):
     email: EmailStr
     password: str = Field(min_length=10, max_length=128)
+
+
+class Registration(Credentials):
+    invitation: str = Field(default="", max_length=256)
 
 
 async def authenticated(db: DB, session: str | None = Cookie(None)):
@@ -63,7 +68,17 @@ def issue(user, response):
 
 
 @router.post("/register", status_code=201)
-async def register(data: Credentials, response: Response, db: DB):
+async def register(data: Registration, response: Response, db: DB):
+    if not settings.demo_mode:
+        if len(settings.registration_code) < 16:
+            raise HTTPException(
+                403,
+                "Registration disabled. Ask the operator to configure an invitation code.",
+            )
+        if not secrets.compare_digest(
+            data.invitation.encode(), settings.registration_code.encode()
+        ):
+            raise HTTPException(403, "Invalid invitation code")
     user = User(
         email=data.email.lower(),
         password=await run_in_threadpool(hasher.hash, data.password),

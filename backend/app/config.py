@@ -8,6 +8,7 @@ class Settings(BaseSettings):
     database_url: str = "sqlite+aiosqlite:///./ops.db"
     demo_mode: bool = True
     jwt_secret: str = ""
+    registration_code: str = ""
     secure_cookie: bool = False
     azure_openai_endpoint: str = ""
     azure_openai_api_key: str = ""

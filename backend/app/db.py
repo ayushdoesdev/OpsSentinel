@@ -4,7 +4,7 @@ from uuid import uuid4
 from fastapi import HTTPException
 from sqlalchemy import JSON, DateTime, ForeignKey, select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import DeclarativeBase, Mapped, defer, mapped_column
 
 from .config import settings
 
@@ -90,9 +90,12 @@ async def owned(db, model, owner, id):
     return row
 
 
-async def records(db, model, owner):
+async def records(db, model, owner, *skip):
     return (
         await db.scalars(
-            select(model).filter_by(owner=owner).order_by(model.created.desc())
+            select(model)
+            .options(*(defer(field) for field in skip))
+            .filter_by(owner=owner)
+            .order_by(model.created.desc())
         )
     ).all()

@@ -29,7 +29,10 @@ app = FastAPI(title="OpsSentinel", lifespan=lifespan)
 async def protect(request: Request, call_next):
     if request.method == "POST" and request.headers.get("x-ops") != "1":
         return JSONResponse({"detail": "Missing request header"}, status_code=403)
-    return await call_next(request)
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
 
 
 @app.get("/api/config")
