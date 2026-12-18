@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import { useState, useEffect } from "react";
 import { Link, NavLink, useParams } from "react-router-dom";
 import { ReactFlow, Background, Controls, Position } from "@xyflow/react";
@@ -13,6 +14,7 @@ import {
   ScanSearch,
 } from "lucide-react";
 import {
+  api,
   useData,
   client,
   code,
@@ -160,6 +162,19 @@ function Findings({ result }: { result: Partial<Report> }) {
   );
 }
 function Postmortem({ report, id }: { report: Report; id: string }) {
+  const [saving, setSaving] = useState(false);
+  async function indexReport() {
+    setSaving(true);
+    try {
+      await api("runs/" + id + "/reference", {});
+      client.invalidateQueries({ queryKey: ["documents"] });
+      toast.success("Postmortem indexed in knowledge base");
+    } catch (error) {
+      toast.error((error as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
   return (
     <section className="panel report stack">
       <div className="between">
@@ -170,6 +185,12 @@ function Postmortem({ report, id }: { report: Report; id: string }) {
             Download PDF
           </a>
         </Button>
+      </div>
+      <div className="actions">
+        <Button variant="outline" disabled={saving} onClick={indexReport}>
+          {saving ? "Indexing…" : "Save to knowledge base"}
+        </Button>
+        <p>Reuse findings without raw logs or code patches.</p>
       </div>
       <h3>Incident summary</h3>
       <p>{report.summary}</p>
@@ -299,9 +320,18 @@ function Content({
               max={steps.some((s) => s.agent === "Expand search") ? 10 : 9}
               value={complete}
             />
-            <p>{current.join(", ") || run.status}</p>
+            <p aria-live="polite">
+              {run.status === "running" && current.length
+                ? current.join(", ")
+                : run.status}
+            </p>
             {steps
-              .filter((s) => s.phase !== "running" || current.includes(s.agent))
+              .filter(
+                (s) =>
+                  s.phase !== "running" ||
+                  (run.status === "running" &&
+                    steps.findLast((t) => t.agent === s.agent) === s),
+              )
               .map((s) => (
                 <div className="row" key={s.id}>
                   {s.phase === "failed" ? (
@@ -328,7 +358,11 @@ function Content({
               {result.evidence?.length ? (
                 <Sources items={result.evidence} />
               ) : (
-                <Empty>Waiting for evidence</Empty>
+                <Empty>
+                  {run.status === "running"
+                    ? "Waiting for evidence"
+                    : "No evidence collected"}
+                </Empty>
               )}
             </section>
           </div>

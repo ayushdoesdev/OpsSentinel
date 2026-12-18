@@ -93,7 +93,9 @@ async def retrieve(docs, owner, query, wide):
             ),
             reverse=True,
         )
-        hits = [(key, i) for score, key, i in ranked if score]
+        # Avoid returning passages that only share a single generic word with a strong match.
+        threshold = 1 if wide or not ranked else max(1, (ranked[0][0] + 1) // 2)
+        hits = [(key, i) for score, key, i in ranked if score >= threshold]
     else:
         vector = await embeddings().aembed_query(query)
         result = await asyncio.to_thread(
@@ -159,6 +161,10 @@ async def upload(
             "Provide a readable PDF (up to 100 pages), UTF-8 Markdown or TXT, up to 400k characters",
         )
     doc = Document(id=uid(), owner=user.id, name=name, kind=kind, chunks=chunks)
+    return await save_document(db, doc)
+
+
+async def save_document(db, doc):
     if not settings.demo_mode:
         try:
             await ingest(doc)

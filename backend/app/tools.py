@@ -35,6 +35,10 @@ def analyze_logs(logs: str) -> list[dict]:
 async def changes(repo, when):
     if not repo:
         return []
+    if repo not in settings.repositories or not re.fullmatch(
+        r"[a-zA-Z0-9_-]+/[a-zA-Z0-9_.-]+", repo
+    ):
+        raise ValueError("Repository is no longer allowed")
     headers = {"Accept": "application/vnd.github+json"}
     if settings.github_token:
         headers["Authorization"] = "Bearer " + settings.github_token

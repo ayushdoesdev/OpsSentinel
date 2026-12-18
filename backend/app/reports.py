@@ -11,7 +11,7 @@ def sections(report):
         "Affected services": report["services"],
         "Timeline": report["timeline"],
         "Probable root cause": [
-            f"{h['status']} · {h['cause']} {' '.join(h['citations'])}"
+            f"{h['status']} · {h['cause']} {' '.join(h['citations'])} — {h['reason']}"
             for h in report["hypotheses"]
         ]
         or ["Unresolved"],
@@ -27,6 +27,18 @@ def sections(report):
             f"[{e['id']}] {e['source']} — {e['text']}" for e in report["evidence"]
         ],
     }
+
+
+def reference_text(report):
+    """Exclude raw logs and patches when reusing a postmortem as guidance."""
+    return "\n".join(
+        [report["title"]]
+        + [
+            f"{label} — {' '.join(lines)}"
+            for label, lines in sections(report).items()
+            if label not in {"Evidence", "Timeline"}
+        ]
+    )
 
 
 def pdf(report):

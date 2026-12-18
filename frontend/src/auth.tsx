@@ -7,6 +7,7 @@ import { api, client, useData, type Account } from "./api";
 import { Brand, Button } from "./ui";
 
 const credentials = z.object({
+  invitation: z.string().optional(),
   email: z.email("Enter a valid email"),
   password: z.string().min(10, "Use at least 10 characters").max(128),
 });
@@ -60,6 +61,16 @@ export function Auth({ signup = false }: { signup?: boolean }) {
           />
           {errors.password?.message}
         </label>
+        {signup && data?.demo === false && (
+          <label>
+            Invitation code
+            <input
+              type="password"
+              autoComplete="off"
+              {...register("invitation")}
+            />
+          </label>
+        )}
         {error && <p role="alert">{error}</p>}
         <Button disabled={busy || isSubmitting}>
           {signup ? "Register" : "Sign in"}

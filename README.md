@@ -11,7 +11,7 @@ OpsSentinel organizes application failures, source changes and runbook excerpts 
 
 Run the [local setup](#getting-started) and select **Explore demo workspace**. No external accounts are required.
 
-![OpsSentinel Dashboard](docs/screenshots/dashboard.png)
+[View the dashboard, investigation and report screenshots](#screenshots)
 
 ## Overview
 
@@ -71,13 +71,14 @@ Open [localhost:8080](http://localhost:8080/login). Compose runs migrations auto
 
 ## Environment variables
 
-Keep secrets in the root .env or the server environment. Use separate databases for demo and connected deployments.
+Keep secrets in the root .env or the server environment. Use separate databases for demo and connected deployments. Before enabling connected mode, set a random JWT secret, configure the providers and give the invitation code only to trusted operators.
 
 | Setting | Purpose |
 | --- | --- |
 | DEMO_MODE | Defaults to true. Set false for connected operation. |
 | DATABASE_URL, POSTGRES_PASSWORD | Native async SQLAlchemy URL or Compose database password. Replace the local default with a URL-safe secret. |
 | JWT_SECRET, SECURE_COOKIE | Use at least 32 random characters in connected mode and enable secure cookies behind HTTPS. Demo sessions expire on restart without a configured key. |
+| REGISTRATION_CODE | Connected-mode signups require a shared invitation code of 16–256 characters. Leave it empty to disable new signups. Existing users can still sign in. |
 | AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY, OPENAI_API_VERSION | Azure resource URL, service credential and supported API version |
 | AZURE_CHAT_DEPLOYMENT, AZURE_EMBEDDING_DEPLOYMENT | Deployment names for a tool-capable chat model and an embedding model |
 | PINECONE_API_KEY, PINECONE_HOST | Existing dense index with dimensions matching the embedding deployment |
@@ -107,7 +108,7 @@ Open [Vite](http://localhost:5173/login). It proxies /api to port 8000.
 
 ## Demo mode
 
-Each demo session creates a separate account with three investigated scenarios and additional incident history. Open **Incidents**, select a case, then **Start investigation** to replay the graph. Review the workflow, select a citation and open **Postmortem**.
+Each demo session creates a separate account with three investigated scenarios and additional incident history. Open **Incidents**, select a case, then **Start investigation** to replay the graph. Review the workflow, select a citation and open **Postmortem**. **Save to knowledge base** indexes the report for future investigations. This skips the timeline and raw evidence sections. Review the findings for sensitive details before saving.
 
 | Scenario | Evidence to inspect |
 | --- | --- |
@@ -137,6 +138,17 @@ python -m venv .venv/eval
 
 This checks retrieval precision and recall on fixtures only.
 
+### Browser regression check
+
+With the local demo running on port 8080, use a separate environment to refresh all five screenshots and check the PDF download, knowledge indexing and mobile viewport.
+
+```sh
+python -m venv .venv/browser
+.venv/browser/bin/pip install playwright
+.venv/browser/bin/python -m playwright install chromium
+.venv/browser/bin/python demo/capture.py
+```
+
 ## Project structure
 
 - [backend](backend) contains routes, persistence, graph nodes, migrations and tests.
@@ -154,7 +166,7 @@ LangGraph makes the parallel join and bounded retry explicit. Pinecone provides 
 - Run one API worker. Events and results persist, but interrupted runs are marked failed on restart and require a new investigation.
 - GitHub inspection samples five commits from the preceding 48 hours and bounded patch excerpts. Confirm actual deployed revisions independently.
 - Model verification is fallible. Missing evidence leads to a request for more observations. No corrective action runs automatically.
-- Demo accounts persist. Add retention, quotas and restricted registration before exposing the service publicly. PDF extraction requires a text layer.
+- Demo accounts persist. Add retention, quotas and rate limits before exposing the service publicly. PDF extraction requires a text layer.
 
 ## Screenshots
 
